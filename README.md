@@ -26,5 +26,5 @@ Note: the 2.x files in this folder fail to load (a `const apex` temporal-dead-zo
 * [`jet/`](jet/README.md): standalone AMD module for JET 19/20 and VBCS apps (Fusion / ORDS REST data providers, MutableArrayDataProvider helpers, converters, messages).
 
 # Demo app and blog series
-* [`demo-app/`](demo-app/README.md): install scripts, page JavaScript and a page-by-page build guide for **APEX Utility Showcase**, the companion app for the Medium series *Modern Oracle APEX Utilities* (one page per post).
+* [`demo-app/`](demo-app/README.md): **APEX Utility Showcase** as an importable APEXlang app ([`demo-app/apexlang/`](demo-app/apexlang/README.md)), plus SQL scripts for every DB object, page JavaScript and a page-by-page build guide, the companion app for the Medium series *Modern Oracle APEX Utilities* (one page per post).
 * [`blog-assets/`](blog-assets): images used in the posts.

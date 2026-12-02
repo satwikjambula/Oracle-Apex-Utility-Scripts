@@ -1,0 +1,520 @@
+page 30 (
+    name: Interactive Grid
+    alias: INTERACTIVE-GRID
+    title: Interactive Grid
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    javaScript {
+        functionAndGlobalVariableDeclaration:
+            ```javascript
+            const { utils } = apex.custom.util.publicFunctions;
+            const ig = apex.custom.igUtil;
+
+            function initPage30() {
+              // Live count of selected rows into P30_SELECTED_COUNT (Display Only)
+              ig.onSelectionChange("empGrid", (records) => {
+                apex.item("P30_SELECTED_COUNT").setValue(records.length);
+              });
+            }
+
+            // Button "Selected ids" — puts "7839:7698" into P30_SELECTED_IDS
+            function demoSelectedIds() {
+              apex.item("P30_SELECTED_IDS").setValue(ig.getSelectedRecordIdsString("empGrid"));
+              utils.alertMessages("S", `Selected salaries: ${ig.getSelectedColumnValues("empGrid", "SAL").join(", ") || "none"}`);
+            }
+
+            // Button "Select KING and JONES"
+            function demoSetSelection() {
+              ig.setSelectedRecordIds("empGrid", ["7839", "7566"]);
+            }
+
+            // Button "Clear selection"
+            function demoClearSelection() {
+              ig.setSelectedRecordIds("empGrid", []);
+            }
+
+            // Button "Show ranges" — turn on Actions > Selection > Cell Selection first,
+            // then select two separate blocks of cells (26.1+).
+            function demoRanges() {
+              const ranges = ig.getSelectedRanges("empGrid");
+              utils.alertMessages("S", `${ranges.length} cell range(s) selected`);
+            }
+
+            // Button "Current page ids" / "All ids"
+            function demoPageIds() {
+              utils.alertMessages("S", `Rendered rows: ${ig.getCurrentPageRecordIdsString("empGrid")}`);
+            }
+            async function demoAllIds() {
+              const ids = await ig.getAllRecordIdsArray("empGrid");
+              utils.alertMessages("S", `All ${ids.length} employee ids fetched`);
+            }
+
+            // Button "Give 5% raise" — application process RAISE_SALARY (usx_demo_pkg.raise_salary)
+            async function demoRaise() {
+              if (!ig.checkRowsAreSelected("empGrid")) {
+                utils.alertMessages("E", "Select at least one employee");
+                return;
+              }
+              try {
+                const res = await utils.server.process("RAISE_SALARY", {
+                  x01: ig.getSelectedRecordIdsString("empGrid"),
+                  x02: 5
+                });
+                ig.refreshSelectedRecords("empGrid");   // salaries update in place, selection kept
+                utils.alertMessages("S", res.message);
+              } catch (e) {
+                utils.alertMessages("E", e.message);
+              }
+            }
+
+            // Button "Re-fetch edited rows" — edit a salary, don't save, click this to undo from server
+            function demoRefreshChanged() {
+              ig.refreshChangedRecords("empGrid");
+            }
+
+            // Select List P30_CURRENCY (USD / EUR) — Dynamic Action on Change:
+            function demoHeading() {
+              ig.changeColumnName("empGrid", "SAL", `Salary (${apex.item("P30_CURRENCY").getValue()})`);
+            }
+
+            // Select List P30_DEPT_FILTER (LOV on USX_DEPT) — Dynamic Action on Change.
+            // Uses undocumented IG methods: see the warning in igUtils.js and Part 4.
+            function demoFilter() {
+              ig.setIGFilters("empGrid", ["DEPTNO"], [apex.item("P30_DEPT_FILTER").getValue()]);
+            }
+            ```
+        executeWhenPageLoads:
+            ```javascript
+            apex.jQuery("#btnSelectedIds").on("click", () => demoSelectedIds());
+            apex.jQuery("#btnSetSelection").on("click", () => demoSetSelection());
+            apex.jQuery("#btnClearSelection").on("click", () => demoClearSelection());
+            apex.jQuery("#btnRanges").on("click", () => demoRanges());
+            apex.jQuery("#btnPageIds").on("click", () => demoPageIds());
+            apex.jQuery("#btnAllIds").on("click", () => demoAllIds());
+            apex.jQuery("#btnRaise").on("click", () => demoRaise());
+            apex.jQuery("#btnRefreshChanged").on("click", () => demoRefreshChanged());
+            apex.jQuery("#P30_CURRENCY").on("change", demoHeading);
+            apex.jQuery("#P30_DEPT_FILTER").on("change", demoFilter);
+            initPage30();
+            ```
+    }
+
+    region controls (
+        name: Interactive Grid utilities
+        title: Interactive Grid utilities
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: controls
+        }
+    )
+
+    pageItem P30_SELECTED_IDS (
+        type: textField
+        label {
+            label: Selected ids
+            alignment: left
+        }
+        layout {
+            sequence: 10
+            region: @controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P30_SELECTED_COUNT (
+        type: displayOnly
+        label {
+            label: Rows selected
+            alignment: left
+        }
+        layout {
+            sequence: 20
+            region: @controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P30_CURRENCY (
+        type: selectList
+        label {
+            label: Salary heading currency
+            alignment: left
+        }
+        layout {
+            sequence: 30
+            region: @controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select c d, c r from (select 'USD' c from dual union all select 'EUR' from dual)
+                ```
+            displayExtraValues: false
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: USD
+        }
+    )
+
+    pageItem P30_DEPT_FILTER (
+        type: selectList
+        label {
+            label: Filter department (undocumented IG API)
+            alignment: left
+        }
+        layout {
+            sequence: 40
+            region: @controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select dname d, deptno r from usx_dept order by dname
+                ```
+            displayExtraValues: false
+            displayNullValue: true
+        }
+    )
+
+    button btn-selected-ids (
+        buttonName: BTN_SELECTED_IDS
+        label: Selected ids
+        layout {
+            sequence: 10
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnSelectedIds
+        }
+    )
+
+    button btn-set-selection (
+        buttonName: BTN_SET_SELECTION
+        label: Select KING and JONES
+        layout {
+            sequence: 20
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnSetSelection
+        }
+    )
+
+    button btn-clear-selection (
+        buttonName: BTN_CLEAR_SELECTION
+        label: Clear selection
+        layout {
+            sequence: 30
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnClearSelection
+        }
+    )
+
+    button btn-ranges (
+        buttonName: BTN_RANGES
+        label: Show ranges
+        layout {
+            sequence: 40
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnRanges
+        }
+    )
+
+    button btn-page-ids (
+        buttonName: BTN_PAGE_IDS
+        label: Current page ids
+        layout {
+            sequence: 50
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnPageIds
+        }
+    )
+
+    button btn-all-ids (
+        buttonName: BTN_ALL_IDS
+        label: All ids
+        layout {
+            sequence: 60
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnAllIds
+        }
+    )
+
+    button btn-raise (
+        buttonName: BTN_RAISE
+        label: Give 5% raise
+        layout {
+            sequence: 70
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnRaise
+        }
+    )
+
+    button btn-refresh-changed (
+        buttonName: BTN_REFRESH_CHANGED
+        label: Re-fetch edited rows
+        layout {
+            sequence: 80
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnRefreshChanged
+        }
+    )
+
+    region emp-grid (
+        name: Employees grid
+        title: Employees grid
+        type: interactiveGrid
+        source {
+            location: localDatabase
+            tableName: USX_EMP
+        }
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: empGrid
+        }
+        edit {
+            enabled: true
+            allowedOperations: [
+                update
+            ]
+        }
+        pagination {
+            type: page
+        }
+        toolbar {
+            controls: [
+                searchCol
+                searchField
+                actionsMenu
+                resetButton
+                saveButton
+            ]
+        }
+
+        column APEX$ROW_SELECTOR (
+            type: rowSelector
+            layout {
+                sequence: 10
+            }
+        )
+
+        column EMPNO (
+            type: displayOnly
+            heading {
+                heading: Emp No
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                databaseColumn: EMPNO
+                dataType: number
+                primaryKey: true
+            }
+        )
+
+        column ENAME (
+            type: textField
+            heading {
+                heading: Name
+            }
+            layout {
+                sequence: 30
+            }
+            validation {
+                maxLength: 30
+            }
+            source {
+                databaseColumn: ENAME
+                dataType: varchar2
+            }
+        )
+
+        column JOB (
+            type: textField
+            heading {
+                heading: Job
+            }
+            layout {
+                sequence: 40
+            }
+            validation {
+                maxLength: 20
+            }
+            source {
+                databaseColumn: JOB
+                dataType: varchar2
+            }
+        )
+
+        column SAL (
+            type: numberField
+            heading {
+                heading: Salary
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                databaseColumn: SAL
+                dataType: number
+            }
+        )
+
+        column DEPTNO (
+            type: numberField
+            heading {
+                heading: Dept
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                databaseColumn: DEPTNO
+                dataType: number
+            }
+        )
+
+    )
+
+    process save-grid (
+        name: USX_EMP - Save Interactive Grid Data
+        type: interactiveGridAutoRowProcessing
+        editableRegion: @emp-grid
+        execution {
+            sequence: 10
+        }
+    )
+
+)

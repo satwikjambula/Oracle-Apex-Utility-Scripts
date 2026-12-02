@@ -1,0 +1,101 @@
+page 1 (
+    name: Home
+    alias: HOME
+    title: APEX Utility Showcase
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    javaScript {
+        executeWhenPageLoads:
+            ```javascript
+            (function () {
+              const { utils } = apex.custom.util.publicFunctions;
+              const v = utils.apexVersion;
+
+              const lines = [
+                `APEX version: ${v.string || "unknown"}`,
+                `isAtLeast(26, 1): ${utils.isAtLeast(26, 1)}`,
+                `isAtLeast(26, 2): ${utils.isAtLeast(26, 2)}`,
+                `apex.region.multipleRefresh available: ${typeof apex.region.multipleRefresh === "function"}`,
+                `apex.util.applyNamedTemplate available: ${typeof apex.util.applyNamedTemplate === "function"}`
+              ];
+
+              // Static Content region, Static ID "versionInfo". Text only, never HTML.
+              const $out = $("<ul>", { class: "t-Report-report" });
+              lines.forEach((l) => $("<li>", { text: l }).appendTo($out));
+              $("#versionInfo .t-Region-body").empty().append($out);
+            })();
+            ```
+    }
+
+    region hero (
+        name: APEX Utility Showcase
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>One page per post of the Medium series <em>Modern Oracle APEX Utilities</em>.</p>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/hero
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region version-info (
+        name: Detected APEX version
+        title: Detected APEX version
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Detecting...</p>
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: versionInfo
+        }
+    )
+
+    region series (
+        name: The series
+        title: The series
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <ul class="t-LinksList">
+                  <li><a href="f?p=&APP_ID.:10:&SESSION.">Part 2 - Messages, spinners, AJAX and refresh</a></li>
+                  <li><a href="f?p=&APP_ID.:20:&SESSION.">Part 3 - Formatting, booleans, strings, storage, tooltip</a></li>
+                  <li><a href="f?p=&APP_ID.:30:&SESSION.">Part 4 - Interactive Grid utilities</a></li>
+                  <li><a href="f?p=&APP_ID.:40:&SESSION.">Part 5 - Interactive Report row selection (26.1)</a></li>
+                  <li><a href="f?p=&APP_ID.:50:&SESSION.">Parts 6-7 - Visual Builder-style action chains</a></li>
+                  <li><a href="f?p=&APP_ID.:60:&SESSION.">Part 8 - JET chart helpers</a></li>
+                </ul>
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+)

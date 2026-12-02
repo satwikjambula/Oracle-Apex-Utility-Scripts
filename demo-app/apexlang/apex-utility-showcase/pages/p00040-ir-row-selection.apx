@@ -1,0 +1,374 @@
+page 40 (
+    name: IR row selection
+    alias: IR-ROW-SELECTION
+    title: IR row selection
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    javaScript {
+        functionAndGlobalVariableDeclaration:
+            ```javascript
+            const { utils } = apex.custom.util.publicFunctions;
+            const ir = apex.custom.irUtil;
+
+            function initPage40() {
+              const $btn = apex.jQuery("#processSelected");   // button "Give 5% raise", Static ID processSelected
+              $btn.prop("disabled", true);
+              ir.onSelectionChange("empIR", (values) => {
+                apex.item("P40_SELECTED_COUNT").setValue(values.length);
+                $btn.prop("disabled", values.length === 0);
+              });
+            }
+
+            // Button "Give 5% raise" — application process RAISE_SALARY
+            async function raiseSelected() {
+              const ids = ir.getSelectedValuesString("empIR");
+              if (!ids) return utils.alertMessages("E", "Select at least one employee");
+              if (!(await utils.confirm(`Give a 5% raise to ${ir.getSelectedValues("empIR").length} employees?`))) return;
+              try {
+                const res = await utils.server.process("RAISE_SALARY", { x01: ids, x02: 5 });
+                ir.refresh("empIR");
+                ir.clearSelection("empIR");
+                utils.alertMessages("S", res.message);
+              } catch (e) {
+                utils.alertMessages("E", e.message);
+              }
+            }
+
+            // Button "Select 7839 and 7566"
+            function demoSetSelection() {
+              const n = ir.setSelectedValues("empIR", [7839, 7566]);
+              utils.alertMessages("S", `${n} row(s) selected`);
+            }
+
+            // Button "Select all" / "Clear"
+            function demoSelectAll() { ir.selectAll("empIR"); }
+            function demoClear() { ir.clearSelection("empIR"); }
+
+            // Button "Where am I?"
+            function demoInfo() {
+              utils.alertMessages("S",
+                `View: ${ir.getViewName("empIR")}, focused row: ${ir.getCurrentRowValue("empIR") || "none"}, ` +
+                `item P40_SELECTED = "${apex.item("P40_SELECTED").getValue()}"`);
+            }
+            ```
+        executeWhenPageLoads:
+            ```javascript
+            apex.jQuery("#processSelected").on("click", () => raiseSelected());
+            apex.jQuery("#btnSelectTwo").on("click", () => demoSetSelection());
+            apex.jQuery("#btnSelectAll").on("click", () => demoSelectAll());
+            apex.jQuery("#btnClear").on("click", () => demoClear());
+            apex.jQuery("#btnInfo").on("click", () => demoInfo());
+            initPage40();
+            ```
+    }
+
+    region controls (
+        name: Interactive Report row selection (26.1)
+        title: Interactive Report row selection (26.1)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: controls
+        }
+    )
+
+    pageItem P40_SELECTED (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @controls
+            slot: regionBody
+        }
+    )
+
+    pageItem P40_SELECTED_COUNT (
+        type: displayOnly
+        label {
+            label: Rows selected
+            alignment: left
+        }
+        layout {
+            sequence: 20
+            region: @controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button process-selected (
+        buttonName: PROCESS_SELECTED
+        label: Give 5% raise
+        layout {
+            sequence: 10
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: processSelected
+        }
+    )
+
+    button btn-select-two (
+        buttonName: BTN_SELECT_TWO
+        label: Select 7839 and 7566
+        layout {
+            sequence: 20
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnSelectTwo
+        }
+    )
+
+    button btn-select-all (
+        buttonName: BTN_SELECT_ALL
+        label: Select all
+        layout {
+            sequence: 30
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnSelectAll
+        }
+    )
+
+    button btn-clear (
+        buttonName: BTN_CLEAR
+        label: Clear
+        layout {
+            sequence: 40
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnClear
+        }
+    )
+
+    button btn-info (
+        buttonName: BTN_INFO
+        label: Where am I?
+        layout {
+            sequence: 50
+            region: @controls
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnInfo
+        }
+    )
+
+    region emp-ir (
+        name: Employees report
+        title: Employees report
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select empno, ename, job, sal, deptno
+                  from usx_emp
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: empIR
+        }
+        link {
+            linkColumn: exclude
+        }
+        pagination {
+            type: rowRangesXToYOfZ
+        }
+
+        column APEX$ROW_SELECTOR (
+            type: rowSelector
+            heading {
+                heading: Select
+            }
+            layout {
+                sequence: 0
+            }
+            rowSelection {
+                enableMultiSelect: true
+                showSelectAll: true
+                hideControl: false
+                currentSelectionPageItem: P40_SELECTED
+            }
+        )
+
+        column EMPNO (
+            type: plainText
+            heading {
+                heading: Emp No
+            }
+            layout {
+                sequence: 1
+            }
+            source {
+                dataType: number
+                primaryKey: true
+            }
+            advanced {
+                endUserAlias: A
+            }
+        )
+
+        column ENAME (
+            type: plainText
+            heading {
+                heading: Name
+            }
+            layout {
+                sequence: 2
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: B
+            }
+        )
+
+        column JOB (
+            type: plainText
+            heading {
+                heading: Job
+            }
+            layout {
+                sequence: 3
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
+            }
+        )
+
+        column SAL (
+            type: plainText
+            heading {
+                heading: Salary
+            }
+            layout {
+                sequence: 4
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: D
+            }
+        )
+
+        column DEPTNO (
+            type: plainText
+            heading {
+                heading: Dept
+            }
+            layout {
+                sequence: 5
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: E
+            }
+        )
+
+        savedReport primary (
+            visibility: primaryDefault
+            view {
+                rowsPerPage: 10
+            }
+
+            displayColumn ENAME (
+                sequence: 1
+            )
+
+            displayColumn JOB (
+                sequence: 2
+            )
+
+            displayColumn SAL (
+                sequence: 3
+            )
+
+            displayColumn DEPTNO (
+                sequence: 4
+            )
+
+        )
+
+    )
+
+)

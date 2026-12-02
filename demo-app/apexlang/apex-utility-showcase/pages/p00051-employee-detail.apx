@@ -1,0 +1,53 @@
+page 51 (
+    name: Employee detail
+    alias: EMPLOYEE-DETAIL
+    title: Employee detail
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+    }
+
+    region detail (
+        name: Employee detail
+        title: Employee detail
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>This page requires a URL checksum. You got here through <code>Actions.navigateToPage</code>, which asked the server for the URL.</p>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: detail
+        }
+    )
+
+    pageItem P51_EMPNO (
+        type: displayOnly
+        label {
+            label: Employee number
+            alignment: left
+        }
+        layout {
+            sequence: 10
+            region: @detail
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+)

@@ -1,0 +1,54 @@
+file "icons/app-icon-144-rounded.png" (
+    mimeType: image/png
+    charSet: utf-8
+)
+
+file "icons/app-icon-192.png" (
+    mimeType: image/png
+    charSet: utf-8
+)
+
+file "icons/app-icon-256-rounded.png" (
+    mimeType: image/png
+    charSet: utf-8
+)
+
+file "icons/app-icon-32.png" (
+    mimeType: image/png
+    charSet: utf-8
+)
+
+file "icons/app-icon-512.png" (
+    mimeType: image/png
+    charSet: utf-8
+)
+
+file "apexUtils.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
+file "apexUtils.css" (
+    mimeType: text/css
+    charSet: utf-8
+)
+
+file "igUtils.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
+file "irUtils.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
+file "vbcs/vbUtils.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
+file "jet/apexJetUtils.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)

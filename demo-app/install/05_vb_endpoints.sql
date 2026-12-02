@@ -1,23 +1,32 @@
 --------------------------------------------------------------------------------
 -- Endpoint allowlist rows for the demo (Parts 6-7).
--- Run AFTER ../../apex-26/vbcs/vb_compat_pkg.sql, which creates VB_REST_ENDPOINTS.
+-- Runs after vb_compat_pkg.sql, which creates VB_REST_ENDPOINTS.
 --
--- Replace the two substitution values:
---   &HOST.         e.g. https://apex.oracle.com           (no trailing slash)
---   &ORDS_ALIAS.   your schema's ORDS alias, e.g. myschema
--- In SQL Workshop, edit the literals below instead (it doesn't prompt for &vars).
+-- No values to edit:
+--   base_url '#SELF#'  -> vb_compat_pkg uses the host serving the APEX session
+--   ORDS alias         -> read from USER_ORDS_SCHEMAS (set by 03_ords_module.sql)
 --------------------------------------------------------------------------------
 
-insert into vb_rest_endpoints
-  (endpoint_key, http_method, base_url, url_path, credential_static_id, description)
-values
-  ('demo/getEmployee', 'GET', '&HOST.', '/ords/&ORDS_ALIAS./usx/employees/{empno}',
-   'USX_DEMO_ORDS', 'Page 50: load one employee');
+declare
+  l_alias user_ords_schemas.pattern%type;
+begin
+  select pattern into l_alias from user_ords_schemas where rownum = 1;
 
-insert into vb_rest_endpoints
-  (endpoint_key, http_method, base_url, url_path, credential_static_id, allowed_headers, description)
-values
-  ('demo/updateEmployee', 'PUT', '&HOST.', '/ords/&ORDS_ALIAS./usx/employees/{empno}',
-   'USX_DEMO_ORDS', 'If-Match', 'Page 50: save one employee');
-
-commit;
+  merge into vb_rest_endpoints t
+  using (select 'demo/getEmployee' endpoint_key, 'GET' http_method, cast(null as varchar2(1000)) allowed_headers,
+                'Page 50: load one employee' description from dual
+         union all
+         select 'demo/updateEmployee', 'PUT', 'If-Match', 'Page 50: save one employee' from dual) s
+     on (t.endpoint_key = s.endpoint_key)
+   when matched then update
+        set t.http_method = s.http_method,
+            t.url_path    = '/ords/' || l_alias || '/usx/employees/{empno}',
+            t.enabled     = 'Y'
+   when not matched then insert
+        (endpoint_key, http_method, base_url, url_path, credential_static_id, allowed_headers, description)
+        values
+        (s.endpoint_key, s.http_method, '#SELF#', '/ords/' || l_alias || '/usx/employees/{empno}',
+         'USX_DEMO_ORDS', s.allowed_headers, s.description);
+  commit;
+end;
+/
