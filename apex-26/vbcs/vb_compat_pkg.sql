@@ -24,7 +24,7 @@ create table vb_rest_endpoints (
   endpoint_key          varchar2(200)  not null constraint vb_rest_endpoints_pk primary key, -- e.g. 'hr/getEmployee'
   http_method           varchar2(10)   default 'GET' not null
                           constraint vb_rest_endpoints_m_ck check (http_method in ('GET','POST','PUT','PATCH','DELETE')),
-  base_url              varchar2(1000) not null,   -- https://fa-xxxx.oraclecloud.com
+  base_url              varchar2(1000) not null,   -- https://fa-xxxx.oraclecloud.com, or #SELF# = this APEX host
   url_path              varchar2(2000) not null,   -- /hcmRestApi/resources/11.13.18.05/emps/{id}
   credential_static_id  varchar2(255),             -- APEX Web Credential static id
   authorization_scheme  varchar2(255),             -- optional APEX authorization scheme name
@@ -145,6 +145,11 @@ create or replace package body vb_compat_pkg as
       end if;
       l_key := l_hdr.next(l_key);
     end loop;
+
+    -- '#SELF#' = the host serving this APEX session (ORDS modules on the same instance)
+    if l_ep.base_url = '#SELF#' then
+      l_ep.base_url := rtrim(apex_util.host_url, '/');
+    end if;
 
     l_response := apex_web_service.make_rest_request(
                     p_url                  => l_ep.base_url || l_path || l_query,

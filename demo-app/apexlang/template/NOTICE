@@ -1,0 +1,6 @@
+template/app is Oracle's APEXlang "example-0" starter application (theme, login page,
+icons, component settings), copied unchanged from https://github.com/oracle/skills
+(apex/apexlang-26-2-example-applications/assets/example-0, commit 20ba824).
+Copyright (c) 2025 Oracle and/or its affiliates. Licensed under the Universal
+Permissive License 1.0, see LICENSE-UPL.txt. build.py copies it and adds the
+showcase pages and shared components on top.

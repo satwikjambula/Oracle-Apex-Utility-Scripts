@@ -1,0 +1,59 @@
+appProcess vb-rest-proxy (
+    name: VB_REST_PROXY
+    type: executeCode
+    source {
+        location: localDatabase
+        language: plsql
+        plsqlCode:
+            ```plsql
+            vb_compat_pkg.ajax_rest_proxy;
+            ```
+    }
+    execution {
+        sequence: 10
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: mustNotBePublicUser
+    }
+)
+
+appProcess vb-get-url (
+    name: VB_GET_URL
+    type: executeCode
+    source {
+        location: localDatabase
+        language: plsql
+        plsqlCode:
+            ```plsql
+            vb_compat_pkg.ajax_get_url;
+            ```
+    }
+    execution {
+        sequence: 20
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: mustNotBePublicUser
+    }
+)
+
+appProcess raise-salary (
+    name: RAISE_SALARY
+    type: executeCode
+    source {
+        location: localDatabase
+        language: plsql
+        plsqlCode:
+            ```plsql
+            usx_demo_pkg.raise_salary;
+            ```
+    }
+    execution {
+        sequence: 30
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: mustNotBePublicUser
+    }
+)

@@ -1,0 +1,120 @@
+page 60 (
+    name: JET charts
+    alias: JET-CHARTS
+    title: JET charts
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    javaScript {
+        fileUrls: #APP_FILES#jet/apexJetUtils.js
+        executeWhenPageLoads:
+            ```javascript
+            apex.jQuery("#P60_BUDGET").on("change", () => apex.region("salesChart").refresh());
+            ```
+    }
+
+    region budget (
+        name: Chart settings
+        title: Chart settings
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: budget
+        }
+    )
+
+    pageItem P60_BUDGET (
+        type: numberField
+        label {
+            label: Budget reference line
+            alignment: left
+        }
+        layout {
+            sequence: 10
+            region: @budget
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        default {
+            type: static
+            staticValue: 1000000
+        }
+    )
+
+    region sales-chart (
+        name: Revenue by region
+        title: Revenue by region
+        type: chart
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: salesChart
+        }
+        chart {
+            type: line
+        }
+        settings {
+            timeAxisType: enabled
+        }
+        componentAdvanced {
+            initJavaScriptFunction:
+                ```javascript
+                function (options) {
+                  const c = apex.custom.jet.chart;
+                  return c.init(
+                    c.valueFormat({ style: "currency", currency: "USD", notation: "compact" }),
+                    c.dateAxisFormat({ month: "short", year: "2-digit" }),
+                    c.colors(["#2a6ebb", "#e07a10", "#5c9e31"]),
+                    c.referenceLine({ value: Number($v("P60_BUDGET")) || 1000000, text: "Budget" }),
+                    c.legend("bottom"),
+                    c.zoomAndScroll(),
+                    c.animation(),
+                    c.tooltip((ctx) => `${ctx.series}: ${ctx.value}`),
+                    c.merge({ styleDefaults: { lineWidth: 3 } })
+                  )(options);
+                }
+                ```
+        }
+
+        series revenue (
+            name: Revenue
+            execution {
+                sequence: 10
+            }
+            source {
+                location: localDatabase
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select region, month_dt, revenue
+                      from usx_sales
+                     order by month_dt
+                    ```
+            }
+            columnMapping {
+                seriesName: REGION
+                label: MONTH_DT
+                value: REVENUE
+            }
+        )
+
+    )
+
+)

@@ -1,0 +1,656 @@
+page 20 (
+    name: Everyday helpers
+    alias: EVERYDAY-HELPERS
+    title: Everyday helpers
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    javaScript {
+        functionAndGlobalVariableDeclaration:
+            ```javascript
+            const { utils } = apex.custom.util.publicFunctions;
+
+            // Writes "label → value" lines as text (never HTML) into #output
+            function show(label, value) {
+              const text = typeof value === "string" ? value : JSON.stringify(value);
+              $("<div>", { class: "u-pullLeft", text: `${label} → ${text}` })
+                .css("width", "100%")
+                .appendTo("#output .t-Region-body");
+            }
+            function clearOutput() { $("#output .t-Region-body").empty(); }
+
+            // Button "Formatting" — items P20_AMOUNT (Number), P20_CURRENCY (Select List: USD, EUR, INR, JPY)
+            function demoFormatting() {
+              clearOutput();
+              const n = Number(apex.item("P20_AMOUNT").getValue() || 1234567.891);
+              const cur = apex.item("P20_CURRENCY").getValue() || "USD";
+              show("formatMoney(n)", utils.formatMoney(n));
+              show("formatMoney(n, 2, ',', '.')", utils.formatMoney(n, 2, ",", "."));
+              show(`formatCurrency(n, "${cur}")`, utils.formatCurrency(n, cur));
+              show("compact", utils.formatCurrency(n, cur, { notation: "compact" }));
+              show("decimal / group separator", `${utils.getDecimalSeparator()} / ${utils.getGroupSeparator()}`);
+              show('parseISOTimeString("2026-01-02T03:04:05")', utils.parseISOTimeString("2026-01-02T03:04:05").toISOString());
+              show("getNowUTC()", utils.getNowUTC());
+            }
+
+            // Button "Booleans" — P20_IS_ACTIVE (Switch, source column USX_EMP.IS_ACTIVE, BOOLEAN)
+            //                     P20_IS_MANAGER (Switch, On value Y / Off value N)
+            function demoBooleans() {
+              clearOutput();
+              show("raw P20_IS_ACTIVE getValue()", apex.item("P20_IS_ACTIVE").getValue());
+              show("raw P20_IS_MANAGER getValue()", apex.item("P20_IS_MANAGER").getValue());
+              show("getBooleanItem(P20_IS_ACTIVE)", utils.getBooleanItem("P20_IS_ACTIVE"));
+              show("getBooleanItem(P20_IS_MANAGER)", utils.getBooleanItem("P20_IS_MANAGER"));
+              // Flip both with the same call; each item gets the value type it expects
+              utils.setBooleanItem("P20_IS_ACTIVE", !utils.getBooleanItem("P20_IS_ACTIVE"));
+              utils.setBooleanItem("P20_IS_MANAGER", !utils.getBooleanItem("P20_IS_MANAGER"));
+              show("after flip, raw values",
+                [apex.item("P20_IS_ACTIVE").getValue(), apex.item("P20_IS_MANAGER").getValue()]);
+            }
+
+            // Button "Strings"
+            function demoStrings() {
+              clearOutput();
+              show("escapeHTML", utils.escapeHTML("<img src=x onerror=alert(1)>"));
+              show("removeHTML", utils.removeHTML("<b>Hi</b> there<script>alert(1)</script>"));
+              show("cutString(…, 12)", utils.cutString("Quarterly accruals report", 12));
+              show('getStrByteLength("é")', utils.getStrByteLength("é"));
+              show("isStringJSON", utils.isStringJSON('{"a":1}'));
+              show("numPad(7, 3)", utils.numPad(7, 3));
+              show("convertJSON2LowerCase", utils.convertJSON2LowerCase({ EMPNO: 1, DEPT: { DNAME: "SALES" } }));
+              show("groupObjectArray keys", Object.keys(utils.groupObjectArray(
+                [{ DEPTNO: 10 }, { DEPTNO: 20 }, { DEPTNO: 10 }], "DEPTNO")).map((k) => k.replace(/\u200b/g, "")));
+              show("jsonSafeExtend (bad JSON)", utils.jsonSafeExtend({ pageSize: 25 }, "{not json"));
+            }
+
+            // Button "Named template" (26.1+) — item P20_INITIALS, empty Static Content region "avatarSlot"
+            function demoTemplate() {
+              $("#avatarSlot .t-Region-body").empty();
+              try {
+                const html = utils.applyNamedTemplate("THEME$AVATAR", {
+                  args: {
+                    TYPE: "INITIALS",
+                    INITIALS: "{if P20_INITIALS/}&P20_INITIALS.{else/}N/A{endif/}"
+                  }
+                });
+                $("#avatarSlot .t-Region-body").append(html);
+              } catch (e) {
+                utils.alertMessages("E", e.message);
+              }
+            }
+
+            // Button "Storage"
+            function demoStorage() {
+              clearOutput();
+              show("set session", utils.localStorage.set("lastTab", "orders"));
+              show("set permanent", utils.localStorage.set("theme", "dark", "permanent"));
+              show("get session", utils.localStorage.get("lastTab"));
+              show("get permanent", utils.localStorage.get("theme", "permanent"));
+              utils.localStorage.remove("lastTab");
+              show("after remove", utils.localStorage.get("lastTab"));
+            }
+
+            // Button "Copy invoice number" — Display Only item P20_INVOICE_NO (default INV-1042)
+            async function demoClipboard() {
+              const ok = await utils.copy2Clipboard("#P20_INVOICE_NO");
+              utils.alertMessages(ok ? "S" : "E", ok ? "Copied to clipboard" : "Clipboard blocked (needs HTTPS)");
+            }
+
+            // Button "Region messages" — region Static ID "salesWidget"
+            function demoRegionMessages() {
+              utils.printDOMMessage.hide("#salesWidget");
+              utils.noDataMessage.show("#salesWidget", "No sales in this period");
+              setTimeout(() => {
+                utils.printDOMMessage.hide("#salesWidget");
+                utils.errorMessage.show("#salesWidget", "Sales data is unavailable right now");
+              }, 2000);
+            }
+
+            // Button "Disable tab" — Region Display Selector over regions "tabOne" / "tabTwo"
+            function demoToggleTab() {
+              const sel = '.apex-rds a[href="#tabTwo"]';
+              if ($(sel).attr("aria-disabled") === "true") utils.enableRdsTab(sel);
+              else utils.disableRdsTab(sel);
+            }
+
+            // Tooltip: Static Content region "Products" with this HTML in its source:
+            //   <ul id="productList">
+            //     <li data-description="Ledger close checklist, 40 steps">Close Kit</li>
+            //     <li data-description="<b>Not bold</b> — tooltips render text">Escaping test</li>
+            //   </ul>
+            // Wired up on page load (Execute when Page Loads): initTooltips();
+            function initTooltips() {
+              $("#productList")
+                .on("mouseenter", "li", function (e) {
+                  utils.tooltip.show(this.dataset.description);
+                  utils.tooltip.setPosition(e);
+                })
+                .on("mousemove", "li", utils.tooltip.setPosition)
+                .on("mouseleave", "li", utils.tooltip.hide);
+            }
+
+            // Search-as-you-type: item P20_SEARCH, Execute when Page Loads: initSearch();
+            function initSearch() {
+              $("#P20_SEARCH").on("input", utils.debounce(() => {
+                show("debounced search", apex.item("P20_SEARCH").getValue());
+              }, 300));
+            }
+            ```
+        executeWhenPageLoads:
+            ```javascript
+            apex.jQuery("#btnFormatting").on("click", () => demoFormatting());
+            apex.jQuery("#btnBooleans").on("click", () => demoBooleans());
+            apex.jQuery("#btnStrings").on("click", () => demoStrings());
+            apex.jQuery("#btnTemplate").on("click", () => demoTemplate());
+            apex.jQuery("#btnStorage").on("click", () => demoStorage());
+            apex.jQuery("#btnClipboard").on("click", () => demoClipboard());
+            apex.jQuery("#btnRegionMessages").on("click", () => demoRegionMessages());
+            apex.jQuery("#btnToggleTab").on("click", () => demoToggleTab());
+            initTooltips();
+            initSearch();
+            ```
+    }
+
+    region helpers (
+        name: Everyday helpers
+        title: Everyday helpers
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: helpers
+        }
+    )
+
+    pageItem P20_AMOUNT (
+        type: numberField
+        label {
+            label: Amount
+            alignment: left
+        }
+        layout {
+            sequence: 10
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        default {
+            type: static
+            staticValue: 1234567.891
+        }
+    )
+
+    pageItem P20_CURRENCY (
+        type: selectList
+        label {
+            label: Currency
+            alignment: left
+        }
+        layout {
+            sequence: 20
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select c d, c r from (select 'USD' c from dual union all select 'EUR' from dual
+                union all select 'INR' from dual union all select 'JPY' from dual)
+                ```
+            displayExtraValues: false
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: USD
+        }
+    )
+
+    pageItem P20_IS_ACTIVE (
+        type: switch
+        label {
+            label: KING is active (BOOLEAN column)
+            alignment: left
+        }
+        layout {
+            sequence: 30
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: sqlQuerySingleValue
+            sqlQuery:
+                ```sql
+                select is_active from usx_emp where empno = 7839
+                ```
+        }
+        sessionState {
+            dataType: boolean
+        }
+    )
+
+    pageItem P20_IS_MANAGER (
+        type: switch
+        label {
+            label: KING is a manager (Y/N column)
+            alignment: left
+        }
+        layout {
+            sequence: 40
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        settings {
+            useDefaults: false
+            onValue: Y
+            offValue: N
+        }
+        source {
+            type: sqlQuerySingleValue
+            sqlQuery:
+                ```sql
+                select is_manager from usx_emp where empno = 7839
+                ```
+        }
+    )
+
+    pageItem P20_INITIALS (
+        type: textField
+        label {
+            label: Initials for the avatar
+            alignment: left
+        }
+        layout {
+            sequence: 50
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        default {
+            type: static
+            staticValue: SJ
+        }
+    )
+
+    pageItem P20_INVOICE_NO (
+        type: textField
+        label {
+            label: Invoice number
+            alignment: left
+        }
+        layout {
+            sequence: 60
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: staticValue
+            staticValue: INV-1042
+        }
+    )
+
+    pageItem P20_SEARCH (
+        type: textField
+        label {
+            label: Search as you type (debounced)
+            alignment: left
+        }
+        layout {
+            sequence: 70
+            region: @helpers
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button btn-formatting (
+        buttonName: BTN_FORMATTING
+        label: Formatting
+        layout {
+            sequence: 10
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnFormatting
+        }
+    )
+
+    button btn-booleans (
+        buttonName: BTN_BOOLEANS
+        label: Booleans
+        layout {
+            sequence: 20
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnBooleans
+        }
+    )
+
+    button btn-strings (
+        buttonName: BTN_STRINGS
+        label: Strings
+        layout {
+            sequence: 30
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnStrings
+        }
+    )
+
+    button btn-template (
+        buttonName: BTN_TEMPLATE
+        label: Named template
+        layout {
+            sequence: 40
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnTemplate
+        }
+    )
+
+    button btn-storage (
+        buttonName: BTN_STORAGE
+        label: Storage
+        layout {
+            sequence: 50
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnStorage
+        }
+    )
+
+    button btn-clipboard (
+        buttonName: BTN_CLIPBOARD
+        label: Copy invoice number
+        layout {
+            sequence: 60
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnClipboard
+        }
+    )
+
+    button btn-region-messages (
+        buttonName: BTN_REGION_MESSAGES
+        label: Region messages
+        layout {
+            sequence: 70
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnRegionMessages
+        }
+    )
+
+    button btn-toggle-tab (
+        buttonName: BTN_TOGGLE_TAB
+        label: Disable / enable tab
+        layout {
+            sequence: 80
+            region: @helpers
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: false
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+            warnOnUnsavedChanges: doNotCheck
+        }
+        advanced {
+            htmlDomId: btnToggleTab
+        }
+    )
+
+    region output (
+        name: Output
+        title: Output
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: output
+        }
+    )
+
+    region avatar-slot (
+        name: Named template (26.1)
+        title: Named template (26.1)
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: avatarSlot
+        }
+    )
+
+    region sales-widget (
+        name: Region messages
+        title: Region messages
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <div style="min-height:160px"></div>
+                ```
+        }
+        layout {
+            sequence: 40
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: salesWidget
+        }
+    )
+
+    region products (
+        name: Tooltip (hover the items)
+        title: Tooltip (hover the items)
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <ul id="productList">
+                  <li data-description="Ledger close checklist, 40 steps">Close Kit</li>
+                  <li data-description="&lt;b&gt;Not bold&lt;/b&gt; - tooltips render text">Escaping test</li>
+                </ul>
+                ```
+        }
+        layout {
+            sequence: 50
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region tabs (
+        name: Tabs
+        type: regionDisplaySelector
+        layout {
+            sequence: 60
+            slot: contentBody
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region tab-one (
+        name: Tab one
+        title: Tab one
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Tab one content.</p>
+                ```
+        }
+        layout {
+            sequence: 70
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: tabOne
+            regionDisplaySelector: true
+        }
+    )
+
+    region tab-two (
+        name: Tab two
+        title: Tab two
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Tab two content.</p>
+                ```
+        }
+        layout {
+            sequence: 80
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: tabTwo
+            regionDisplaySelector: true
+        }
+    )
+
+)
