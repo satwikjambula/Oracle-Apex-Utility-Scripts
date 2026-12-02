@@ -24,3 +24,7 @@ Note: the 2.x files in this folder fail to load (a `const apex` temporal-dead-zo
 * [`apex-26/vbcs/`](apex-26/vbcs/README.md): Visual Builder-style action chain API for APEX (`$page` variables, `Actions.callRest`, `navigateToPage` …), with a PL/SQL proxy. Intended as the landing zone when moving VBCS apps to APEX.
 * [`apex-26/jet/`](apex-26/jet/README.md): JET chart helpers for APEX chart regions.
 * [`jet/`](jet/README.md): standalone AMD module for JET 19/20 and VBCS apps (Fusion / ORDS REST data providers, MutableArrayDataProvider helpers, converters, messages).
+
+# Demo app and blog series
+* [`demo-app/`](demo-app/README.md): install scripts, page JavaScript and a page-by-page build guide for **APEX Utility Showcase**, the companion app for the Medium series *Modern Oracle APEX Utilities* (one page per post).
+* [`blog-assets/`](blog-assets): images used in the posts.
